@@ -1,0 +1,6 @@
+* text=auto
+*.cmd text eol=crlf
+# Keep test fixtures byte-exact (PDF xref offsets, raw email bytes).
+*.pdf binary
+*.eml binary
+*.png binary

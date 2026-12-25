@@ -1,0 +1,25 @@
+      M U S T E R M A R K T
+       Mustermarkt GmbH
+     Beispielallee 5, 50667 Köln
+     UID Nr.: DE000000000
+                                EUR
+BIO VOLLMILCH 3,8%             1,49 B
+GOUDA JUNG SCHEIBEN            2,79 B
+LAUGENBREZEL                   1,98 B
+   2 Stk x      0,99
+BANANE                         1,45 B
+   0,856 kg x  1,69 EUR/kg
+PFAND 0,25 EURO                0,25 A
+--------------------------------------
+SUMME                    EUR   7,96
+======================================
+Geg. Girocard            EUR   7,96
+
+Steuer  %     Netto    Steuer   Brutto
+A=  19,0%     0,21     0,04     0,25
+B=   7,0%     7,20     0,51     7,71
+Gesamtbetrag  7,41     0,55     7,96
+
+18.11.2026      18:42     Bon-Nr.: 4417
+Markt: 1234     Kasse: 3   Bed.: 101101
+    Vielen Dank für Ihren Einkauf!

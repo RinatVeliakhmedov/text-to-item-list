@@ -1,0 +1,11 @@
+{
+  "items": [
+    {"name": "milk", "quantity": 1},
+    {"name": "eggs", "quantity": 2},
+    {"name": "bread", "quantity": 1},
+    {"name": "bananas", "quantity": 3},
+    {"name": "greek yogurt", "quantity": 1, "size": "500"},
+    {"name": "coffee beans", "quantity": 1, "size": "1"}
+  ],
+  "forbidden": []
+}

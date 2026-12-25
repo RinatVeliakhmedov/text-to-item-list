@@ -1,0 +1,18 @@
+{
+  "store": "Kiezkorb",
+  "order_date": "2026-11-20",
+  "total": 29.76,
+  "items": [
+    {"name": "Alpro Haferdrink Barista", "quantity": 2, "total_price": 4.58, "size": "1 l"},
+    {"name": "Bio Bananen", "quantity": 1, "total_price": 1.99, "size": "5"},
+    {"name": "Barilla Spaghetti", "quantity": 1, "total_price": 1.79, "size": "500"},
+    {"name": "Eier Freilandhaltung", "quantity": 1, "total_price": 3.19, "size": "10"},
+    {"name": "Coca-Cola Zero", "quantity": 1, "total_price": 5.49, "size": "6"},
+    {"name": "Weihenstephan H-Milch", "quantity": 3, "total_price": 4.17, "size": "1 l"},
+    {"name": "Philadelphia Frischkäse", "quantity": 1, "total_price": 1.99, "size": "175"},
+    {"name": "Avocado", "quantity": 1, "total_price": 2.49, "size": "2"},
+    {"name": "Lindt Excellence", "quantity": 2, "total_price": 5.58, "size": "100"},
+    {"name": "Ritter Sport Haselnüsse", "quantity": 1, "optional": true}
+  ],
+  "forbidden": ["Oatly", "Pringles", "Pfand", "Liefergebühr", "Gutschein"]
+}

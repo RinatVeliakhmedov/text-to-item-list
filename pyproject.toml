@@ -1,0 +1,29 @@
+[project]
+name = "text-to-item-list"
+version = "0.1.0"
+description = "Turn messy order confirmations (text, HTML, emails, PDFs, screenshots) into a clean item list using a local or OpenRouter LLM."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11.4"
+dependencies = [
+    "beautifulsoup4>=4.12",
+    "pypdf>=5.0",
+    "pyperclip>=1.9",
+]
+
+[project.scripts]
+t2l = "t2l.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/t2l"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

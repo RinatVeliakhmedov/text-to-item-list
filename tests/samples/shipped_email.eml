@@ -1,0 +1,44 @@
+From: Kiezkorb <noreply@example.invalid>
+To: alex@example.invalid
+Subject: Deine Bestellung DE-55120981 ist unterwegs
+Date: Mon, 23 Nov 2026 17:45:10 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============8355868547606668627=="
+
+--===============8355868547606668627==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Deine Bestellung ist unterwegs!
+Bestellung DE-55120981 vom 23.11.2026
+(Bitte HTML-Ansicht verwenden.)
+
+--===============8355868547606668627==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body style=3D"font-family:Arial">
+<h2>Deine Bestellung ist unterwegs! &#128690;</h2>
+<p>Bestellung <b>DE-55120981</b> vom 23.11.2026</p>
+<table cellpadding=3D"5">
+<tr><th>Artikel</th><th>Menge</th><th>Preis</th></tr>
+<tr><td>R=C3=BCgenwalder M=C3=BChle Veganer Schinken Spicker Klassisch, 80 g<=
+/td><td>1</td><td>2,29 =E2=82=AC</td></tr>
+<tr><td>Harry Toastbr=C3=B6tchen, 6 St=C3=BCck</td><td>1</td><td>1,89 =E2=82=
+=AC</td></tr>
+<tr><td>M=C3=B6venpick Feinjoghurt Erdbeere, 150 g</td><td>4</td><td>3,16 =E2=
+=82=AC</td></tr>
+<tr><td>Rispentomaten, 500 g</td><td>1</td><td>2,49 =E2=82=AC</td></tr>
+<tr><td>Salatgurke, 1 St=C3=BCck</td><td>2</td><td>1,38 =E2=82=AC</td></tr>
+<tr><td>Ehrmann High Protein Pudding Schoko, 200 g</td><td>3</td><td>3,87 =E2=
+=82=AC</td></tr>
+<tr><td>Servicegeb=C3=BChr</td><td></td><td>0,99 =E2=82=AC</td></tr>
+<tr><td><b>Gesamt</b></td><td></td><td><b>16,07 =E2=82=AC</b></td></tr>
+</table>
+<p>Deine Rechnung zur letzten Bestellung findest du im Anhang.</p>
+<p style=3D"color:#999;font-size:11px">Kiezkorb, Berlin. Abmelden.</p>
+</body></html>
+
+--===============8355868547606668627==--

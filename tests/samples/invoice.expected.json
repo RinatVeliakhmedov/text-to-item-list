@@ -1,0 +1,11 @@
+{
+  "store": "Kiezkorb",
+  "order_date": "2026-11-21",
+  "total": 18.24,
+  "items": [
+    {"name": "Oatly Haferdrink Barista", "quantity": 2, "total_price": 4.98, "size": "1 l"},
+    {"name": "Kerrygold Butter", "quantity": 1, "total_price": 3.29, "size": "250"},
+    {"name": "Ristorante Pizza Mozzarella", "quantity": 2, "total_price": 6.98, "size": "335"}
+  ],
+  "forbidden": ["Liefergebühr", "Zwischensumme"]
+}

@@ -1,0 +1,12 @@
+{
+  "store": "Mustermarkt",
+  "order_date": "2026-11-18",
+  "total": 7.96,
+  "items": [
+    {"name": "Bio Vollmilch", "quantity": 1, "total_price": 1.49},
+    {"name": "Gouda jung", "quantity": 1, "total_price": 2.79},
+    {"name": "Laugenbrezel", "quantity": 2, "total_price": 1.98},
+    {"name": "Banane", "quantity": 1, "total_price": 1.45, "size": "0.856"}
+  ],
+  "forbidden": ["Pfand", "Summe", "Girocard"]
+}

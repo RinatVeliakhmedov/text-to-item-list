@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text to Item List</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161816" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232f6f4f'/><path d='M9 11h14M9 16h14M9 21h9' stroke='white' stroke-width='2.6' stroke-linecap='round'/></svg>">
+<style>
+  :root {
+    --bg: #f5f4ef; --panel: #ffffff; --ink: #1f2420; --muted: #6b716c; --line: #dedcd3;
+    --accent: #2f6f4f; --accent-ink: #ffffff; --accent-soft: #e3efe7; --warn: #8a5a00; --warn-bg: #fdf3dc;
+    --err: #a3302a; --err-bg: #fbe7e5; --code: #f8f7f3; --focus: #2f6f4f55;
+    --radius: 10px; --mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161816; --panel: #1f221f; --ink: #e7e9e5; --muted: #9aa19b; --line: #333833;
+      --accent: #5fb487; --accent-ink: #0f1a13; --accent-soft: #24352b; --warn: #f0c060; --warn-bg: #3a3020;
+      --err: #ff8f86; --err-bg: #3c2422; --code: #191b19; --focus: #5fb48755;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  .app { max-width: 1400px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  h1 svg { flex: none; }
+  .spacer { flex: 1; }
+
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button { border: 0; background: none; padding: 6px 12px; cursor: pointer; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+          background: var(--panel); color: var(--muted); font-size: 13px; max-width: 520px; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .pill[data-s="ready"] .dot, .pill[data-s="external"] .dot, .pill[data-s="cloud"] .dot { background: #3aa46a; }
+  .pill[data-s="starting"] .dot, .pill[data-s="downloading"] .dot { background: #d9a400; animation: pulse 1s infinite alternate; }
+  .pill[data-s="error"] .dot { background: var(--err); }
+  .pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 0 0 4px; font-weight: 600; }
+  @keyframes pulse { to { opacity: .35; } }
+
+  .icon-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .icon-btn:hover { border-color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 520px; position: relative; }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .card-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 6px 0 0; font-weight: 600; }
+  .card-foot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+
+  textarea { flex: 1; width: 100%; border: 0; resize: none; padding: 12px; background: transparent; outline: none; min-height: 300px; }
+  #input { font-size: 13.5px; }
+  #output { font-family: var(--mono); font-size: 13px; background: var(--code); white-space: pre; overflow: auto; tab-size: 16; }
+  textarea:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding: 8px 16px; }
+  .btn.primary:disabled { opacity: .6; cursor: progress; }
+  .btn.ghost { border-color: transparent; color: var(--muted); }
+  .btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+  kbd { font-family: var(--mono); font-size: 11px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .7; margin-left: 6px; }
+
+  select { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 5px 8px; }
+  .toggles { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tg { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  .tg[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px; }
+  .chips:not(:empty) { padding: 10px 12px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px 3px 8px; font-size: 12.5px; background: var(--code); max-width: 260px; }
+  .chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; }
+  .chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip button { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 4px; font-size: 15px; line-height: 1; }
+  .chip.html { background: var(--accent-soft); border-color: transparent; }
+
+  .drop { position: absolute; inset: 0; border: 2px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 85%, transparent);
+          display: none; align-items: center; justify-content: center; font-weight: 600; color: var(--accent); z-index: 2; pointer-events: none; }
+  .card.dragging .drop { display: flex; }
+
+  .notes { display: flex; flex-direction: column; gap: 6px; padding: 0 12px; }
+  .notes:not(:empty) { padding: 10px 12px 0; }
+  .note { padding: 7px 10px; border-radius: 7px; font-size: 13px; background: var(--warn-bg); color: var(--warn); white-space: pre-wrap; }
+  .note.err { background: var(--err-bg); color: var(--err); }
+
+  [hidden] { display: none !important; }
+  #output.wrap { white-space: pre-wrap; }
+  #out-card[inert].has-output { opacity: .55; }
+  .empty { position: absolute; inset: 52px 0 56px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; pointer-events: none; padding: 20px; }
+
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 32px)); }
+  dialog::backdrop { background: #0006; }
+  dialog form { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  dialog h3 { margin: 0; font-size: 16px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px; }
+  label.f input, label.f select { font-weight: 400; border: 1px solid var(--line); background: var(--bg); border-radius: 7px; padding: 7px 9px; width: 100%; }
+  label.f textarea { flex: none; font-weight: 400; border: 1px solid var(--line); background: var(--bg); border-radius: 7px; padding: 7px 9px; min-height: 64px; resize: vertical; }
+  #template-row { flex-basis: 100%; display: flex; flex-direction: column; gap: 5px; }
+  #template { width: 100%; font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); background: var(--bg); border-radius: 7px; padding: 7px 9px; }
+  code { font-family: var(--mono); font-size: .95em; }
+  label.f small { font-weight: 400; color: var(--muted); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+  .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: rot .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  #editor { flex: 1; min-height: 300px; overflow: auto; padding: 6px 12px 12px; background: var(--code); }
+  .item { display: grid; grid-template-columns: auto minmax(0, 1fr) 84px 76px 30px; gap: 6px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .item input { width: 100%; height: 34px; border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 0 9px; }
+  .item input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--accent); }
+  .item .names { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .item .price { text-align: right; }
+  .item small { color: var(--muted); }
+  .qty { display: flex; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); overflow: hidden; }
+  .qty button, .item .remove { border: 0; background: none; cursor: pointer; width: 27px; height: 32px; font-size: 17px; line-height: 1; color: var(--muted); }
+  .qty button:hover:not(:disabled), .item .remove:hover { color: var(--ink); }
+  .qty button:disabled { opacity: .35; cursor: default; }
+  .qty input { width: 34px; height: 32px; border: 0; border-radius: 0; padding: 0; text-align: center; background: none; }
+  .item .remove { height: 34px; }
+  #add-item { margin-top: 10px; }
+
+  /* Phones: one column, no fixed heights, finger-sized controls. 16px inputs keep iOS from zooming in. */
+  #photo-btn { display: none; }
+  @media (pointer: coarse) { #photo-btn { display: inline-block; } kbd, .desktop-hint { display: none; } }
+  @media (max-width: 700px) {
+    .app { padding: 12px 12px max(12px, env(safe-area-inset-bottom)); gap: 10px; }
+    header { gap: 8px; }
+    .pill { order: 9; max-width: 100%; }
+    .pill[data-s="cloud"], .pill[data-s="ready"] { display: none; }
+    .icon-btn { min-height: 40px; min-width: 42px; }
+    .icon-btn span, .desktop-hint, kbd { display: none; }
+    .seg { order: 8; flex-basis: 100%; }
+    .seg button { min-height: 38px; flex: 1; }
+    .grid { display: flex; flex-direction: column; gap: 10px; }
+    .card { min-height: 0; }
+    #out-card { scroll-margin-top: 8px; }
+    .card-head, .card-foot { padding: 8px 10px; }
+    .card-head h2, #in-card .card-head .spacer { display: none; }
+    .card-head .btn { flex: 1; min-height: 42px; padding: 6px 4px; border-color: var(--line); color: var(--ink); }
+    .card-head select { flex: 1; min-width: 0; min-height: 42px; font-size: 16px; }
+    .toggles { width: 100%; }
+    .tg { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+    .card-foot .btn { min-height: 46px; flex: 1; font-size: 16px; }
+    .card-foot .muted { flex-basis: 100%; }
+    .chip { max-width: 100%; }
+    .chip button { min-width: 34px; min-height: 34px; }
+    textarea { flex: none; field-sizing: content; min-height: 104px; }
+    #input { font-size: 16px; max-height: 40vh; }
+    #output { min-height: 0; }
+    #out-card:not(.has-output) :is(#output, #editor, .card-foot, .card-head) { display: none; }
+    #out-empty { position: static; padding: 26px 20px; }
+    #editor { min-height: 0; }
+    .item { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) 42px; padding: 10px 0; }
+    .item .names { grid-column: 1 / 4; }
+    .item .remove { grid-column: 4; grid-row: 1; }
+    .item .qty { grid-column: 1; grid-row: 2; }
+    .item input, .item .remove { height: 42px; font-size: 16px; }
+    .item .remove, .qty button { width: 42px; font-size: 20px; }
+    .qty button, .qty input { height: 40px; }
+    #add-item { width: 100%; min-height: 44px; }
+    label.f input { font-size: 16px; min-height: 42px; }
+    label.f textarea, #template { font-size: 16px; }
+    dialog { max-height: calc(100dvh - 24px); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>
+      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M9 11h14M9 16h14M9 21h9" stroke="var(--accent-ink)" stroke-width="2.6" stroke-linecap="round"/></svg>
+      Text to Item List
+    </h1>
+    <div class="seg" id="backend" role="group" aria-label="LLM backend">
+      <button type="button" data-backend="local">Local</button>
+      <button type="button" data-backend="openrouter">OpenRouter</button>
+    </div>
+    <div class="pill" id="status" data-s="stopped"><span class="dot"></span><span id="status-text">…</span></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="open-settings" type="button" title="Settings" aria-label="Settings">⚙<span> Settings</span></button>
+  </header>
+
+  <div class="grid">
+    <section class="card" id="in-card">
+      <div class="card-head">
+        <h2>Input</h2>
+        <button class="btn ghost" id="paste-btn" type="button" title="Paste text, a copied web page, or a screenshot">Paste</button>
+        <button class="btn ghost" id="photo-btn" type="button">Photo</button>
+        <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+        <button class="btn ghost" id="file-btn" type="button">Add files</button>
+        <input type="file" id="file-input" multiple hidden accept=".txt,.html,.htm,.eml,.mht,.mhtml,.pdf,.csv,.md,.json,image/*">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="clear-btn" type="button">Clear</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <textarea id="input" spellcheck="false" placeholder="Paste an order confirmation, a copied web page, an email, or just a list…"></textarea>
+      <div class="empty" id="in-empty" hidden></div>
+      <div class="drop">Drop files or screenshots</div>
+      <div class="card-foot">
+        <button class="btn primary" id="go" type="button">Extract items<kbd>Ctrl ↵</kbd></button>
+        <span class="muted desktop-hint" id="in-hint">Also accepts .html, .eml, .pdf and screenshots: drop them here or paste with Ctrl+V.</span>
+      </div>
+    </section>
+
+    <section class="card" id="out-card">
+      <div class="card-head">
+        <h2>Output</h2>
+        <select id="style" aria-label="Format">
+          <option value="bullets">Bullet list</option>
+          <option value="numbered">Numbered list</option>
+          <option value="table">Markdown table</option>
+          <option value="csv">CSV</option>
+          <option value="tsv">TSV (for spreadsheets)</option>
+          <option value="json">JSON</option>
+          <option value="custom">Your own…</option>
+        </select>
+        <select id="names" aria-label="Item names">
+          <option value="original">Original names</option>
+          <option value="english">English names</option>
+          <option value="both">Original + English</option>
+        </select>
+        <div class="toggles" id="toggles">
+          <button class="tg" data-opt="quantity" type="button">Qty</button>
+          <button class="tg" data-opt="size" type="button">Size</button>
+          <button class="tg" data-opt="unit_price" type="button">Unit price</button>
+          <button class="tg" data-opt="total_price" type="button">Price</button>
+          <button class="tg" data-opt="notes" type="button">Notes</button>
+          <button class="tg" data-opt="summary" type="button">Summary</button>
+        </div>
+        <div id="template-row" hidden>
+          <input id="template" spellcheck="false" autocapitalize="off" aria-label="Format of one item">
+          <span class="muted">One line per item. Use <code>{qty}</code> <code>{name}</code> <code>{size}</code> <code>{price}</code>
+            <code>{unit_price}</code> <code>{note}</code> <code>{english}</code> <code>{n}</code> <code>{store}</code> <code>{date}</code>
+            <code>{order}</code>. A <code>[part in brackets]</code> is left out when its value is missing.</span>
+        </div>
+      </div>
+      <div class="notes" id="notes"></div>
+      <textarea id="output" spellcheck="false" readonly placeholder="Nothing to show in this format."></textarea>
+      <div id="editor" hidden></div>
+      <div class="empty" id="out-empty">The item list appears here.</div>
+      <div class="card-foot">
+        <button class="btn primary" id="copy" type="button" disabled>Copy</button>
+        <button class="btn" id="edit" type="button" aria-pressed="false" hidden>Edit items</button>
+        <button class="btn ghost" id="undo" type="button" hidden>Undo</button>
+        <span class="muted" id="meta"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <label class="f" data-local-setting>Local model
+      <input id="set-local-model" list="local-models" placeholder="ggml-org/Qwen3.5-4B-GGUF:Q4_K_M">
+      <small>A Hugging Face GGUF repo (<code>user/repo:QUANT</code>, downloaded on first use) or a path to a .gguf file.</small>
+    </label>
+    <datalist id="local-models">
+      <option value="ggml-org/Qwen3.5-4B-GGUF:Q4_K_M">Default · best accuracy in tests (3.4 GB)</option>
+      <option value="ggml-org/Qwen3.5-4B-GGUF:Q8_0">Higher precision (4.9 GB)</option>
+      <option value="ggml-org/gemma-4-E4B-it-GGUF:Q4_0">Alternative (5.2 GB)</option>
+      <option value="ggml-org/gemma-4-E2B-it-GGUF:Q4_0">Less accurate (3.4 GB)</option>
+    </datalist>
+    <label class="f" data-local-setting>Local server URL
+      <input id="set-local-url" placeholder="(empty = start llama.cpp automatically)">
+      <small>Use an already-running OpenAI-compatible server instead, e.g. <code>http://127.0.0.1:8080</code>.</small>
+    </label>
+    <label class="f" data-or-setting>OpenRouter model
+      <input id="set-or-model" list="or-models" placeholder="openrouter/free">
+      <small id="or-hint">Tested paid models and all free ones are listed. ⧉ = reads screenshots.</small>
+    </label>
+    <datalist id="or-models"></datalist>
+    <label class="f">Your instructions
+      <textarea id="set-instructions" maxlength="2000" placeholder="e.g. Leave out pet food. Write sizes in grams."></textarea>
+      <small>Added to what the model is told, for every extraction.</small>
+    </label>
+    <div class="row">
+      <button class="btn ghost" value="reset" id="set-reset" type="button">Reset to defaults</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="save" id="set-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const LS_KEY = "t2l.prefs.v1";
+const DEFAULT_OPTS = { style: "bullets", names: "original", quantity: true, size: true, unit_price: false,
+                       total_price: true, notes: true, summary: true,
+                       template: "- {qty} × {name}[, {size}][ — {price}][ ({note})]" };
+let cfg = null;
+let prefs = loadPrefs();
+let attachments = [];          // {name, type, data(base64), url?, ready: resolves once data is there}
+let pastedHtml = null, pastedSnapshot = null;
+let lastOrder = null;
+let statusTimer = null;
+
+function loadPrefs() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch {}
+  // Older versions saved the then-default OpenRouter model even when unchanged; let the new default apply.
+  if (p.orModel === "google/gemma-4-31b-it:free") delete p.orModel;
+  return p;
+}
+function savePrefs() { try { localStorage.setItem(LS_KEY, JSON.stringify(prefs)); } catch {} }
+const opts = () => ({ ...DEFAULT_OPTS, ...(prefs.options || {}) });
+const backend = () => {
+  const offered = cfg?.backends || ["local", "openrouter"];
+  return offered.includes(prefs.backend) ? prefs.backend : (cfg?.backend || offered[0]);
+};
+// A server that is open to other machines only runs its own configured local model and URL.
+const locked = () => cfg?.allow_overrides === false;
+const localModel = () => (!locked() && prefs.localModel) || cfg?.local_model || "";
+const localUrl = () => (locked() ? null : prefs.localUrl) ?? cfg?.local_url ?? "";
+const instructions = () => prefs.instructions ?? cfg?.instructions ?? "";
+const orModel = () => prefs.orModel || cfg?.openrouter_model || "";
+
+async function api(path, body) {
+  const json = body === undefined ? null : JSON.stringify(body);
+  if (json && cfg && json.length > cfg.max_upload_mb * 1024 * 1024) {
+    throw new Error(`Too large: the limit is about ${Math.floor(cfg.max_upload_mb * 0.75)} MB of files at once.`);
+  }
+  const r = await fetch(path, json === null ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: json });
+  const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+// ------------------------------------------------------------------ backend + status
+function renderBackend() {
+  $("#backend").hidden = cfg.backends.length < 2;
+  document.querySelectorAll("[data-or-setting]").forEach(e => e.hidden = !cfg.backends.includes("openrouter"));
+  document.querySelectorAll("[data-local-setting]").forEach(e => e.hidden = locked() || !cfg.backends.includes("local"));
+  document.querySelectorAll("[data-backend]").forEach(b => b.setAttribute("aria-pressed", b.dataset.backend === backend()));
+  refreshStatus();
+}
+document.querySelectorAll("[data-backend]").forEach(b => b.onclick = () => {
+  prefs.backend = b.dataset.backend; savePrefs(); renderBackend();
+});
+
+function setStatus(state, text, action) {
+  const p = $("#status");
+  p.dataset.s = state;
+  $("#status-text").textContent = text;
+  $("#status-text").title = text;
+  p.querySelector("button")?.remove();
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = action.label; b.onclick = action.fn;
+    p.appendChild(b);
+  }
+}
+
+async function refreshStatus() {
+  clearTimeout(statusTimer);
+  if (!cfg) return;
+  if (backend() === "openrouter") {
+    setStatus(cfg.has_openrouter_key ? "cloud" : "error",
+      cfg.has_openrouter_key ? `OpenRouter · ${orModel()}` : "No OPENROUTER_KEY in .env");
+    return;
+  }
+  try {
+    const q = new URLSearchParams({ model: localModel(), url: localUrl() });
+    const s = await api(`/api/local/status?${q}`);
+    const short = (s.model || "").replace(/^ggml-org\//, "").replace(/-GGUF/i, "");
+    if (s.status === "ready") setStatus("ready", `Local · ${short}`, { label: "Stop", fn: stopLocal });
+    else if (s.status === "external") setStatus("external", `Local server · ${s.url}`);
+    else if (s.status === "downloading" || s.status === "starting") setStatus(s.status, s.detail || "Starting…", { label: "Stop", fn: stopLocal });
+    else if (s.status === "error") setStatus("error", (s.error || "Error").split("\n")[0], { label: "Retry", fn: startLocal });
+    else setStatus("stopped", `Local · ${short} (not loaded)`, { label: "Start", fn: startLocal });
+    statusTimer = setTimeout(refreshStatus, ["downloading", "starting"].includes(s.status) ? 1000 : 8000);
+  } catch (e) {
+    setStatus("error", e.message);
+    statusTimer = setTimeout(refreshStatus, 8000);
+  }
+}
+async function startLocal() {
+  await api("/api/local/start", { model: localModel(), local_url: localUrl() }).catch(e => showNotes([], e.message));
+  refreshStatus();
+}
+async function stopLocal() {
+  await api("/api/local/stop", { model: localModel(), local_url: localUrl() }).catch(() => {});
+  refreshStatus();
+}
+
+// ------------------------------------------------------------------ options
+function renderOptions() {
+  const o = opts();
+  $("#style").value = o.style; $("#names").value = o.names;
+  document.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", !!o[b.dataset.opt]));
+  // JSON always has everything; with your own format, the text itself says what to show.
+  document.querySelectorAll("[data-opt]").forEach(b => {
+    b.style.opacity = o.style === "json" || (o.style === "custom" && b.dataset.opt !== "summary") ? .4 : 1;
+  });
+  $("#template-row").hidden = o.style !== "custom";
+  if (document.activeElement !== $("#template")) $("#template").value = o.template;
+}
+const wantsEnglish = (o) => o.names !== "original" || o.style === "json"
+  || (o.style === "custom" && /^(?:\\.|[^\\])*?\{english\}/s.test(o.template));   // not \{english}
+function setOpt(k, v) {
+  // Reading the order again for the English names starts over from the source.
+  if (wantsEnglish({ ...opts(), [k]: v }) && edits.length && lastOrder?.has_english === false
+      && !confirm("Getting English names reads the order again, which drops your edits. Continue?")) { renderOptions(); return false; }
+  const before = opts();
+  prefs.options = { ...before, [k]: v }; savePrefs(); renderOptions();
+  // English names are only requested when shown (it makes extraction faster), so fetch them on demand.
+  if (lastOrder && lastOrder.has_english === false && lastRequest && wantsEnglish(opts())) {
+    extract(lastRequest).then(ok => {   // failed: the text is still in the format before
+      if (!ok) { prefs.options = before; savePrefs(); renderOptions(); }
+    });
+  } else rerender();
+}
+$("#style").onchange = (e) => setOpt("style", e.target.value);
+$("#names").onchange = (e) => setOpt("names", e.target.value);
+let templateBefore = "";
+$("#template").onfocus = () => { templateBefore = opts().template; };
+$("#template").oninput = (e) => {   // follow the typing; {english} names are fetched when leaving the field
+  prefs.options = { ...opts(), template: e.target.value }; savePrefs(); rerender(false);
+};
+$("#template").onchange = (e) => {
+  if (!e.target.value.trim()) e.target.value = DEFAULT_OPTS.template;
+  if (setOpt("template", e.target.value) === false) {   // kept the edits: go back to the format before
+    prefs.options = { ...opts(), template: e.target.value = templateBefore }; savePrefs(); rerender(false);
+  }
+};
+document.querySelectorAll("[data-opt]").forEach(b => b.onclick = () => setOpt(b.dataset.opt, !opts()[b.dataset.opt]));
+
+// Copy waits for `rendering` and looks at `stale`, so it never copies text that lacks the last change.
+let renderSeq = 0, rendering = Promise.resolve(), stale = false;
+function rerender(rebuildEditor = true) {
+  if (!lastOrder) return rendering;
+  if (!$("#editor").hidden) rebuildEditor ? renderEditor() : syncEditor();
+  const seq = ++renderSeq, failed = stale;
+  stale = true;
+  return rendering = (async () => {
+    try {
+      const res = await api("/api/format", { order: lastOrder, options: opts() });
+      if (seq !== renderSeq) return;
+      setOutput(res.text);
+      const n = lastOrder.items.length;
+      $("#meta").textContent = $("#meta").textContent.replace(/^\d+ items?/, `${n} item${n === 1 ? "" : "s"}`);
+      // If the prices didn't add up at first, check again after each edit. (If they did, removing an item
+      // breaks the sum on purpose, so no new warning.)
+      if (edits.length || notes.edited || failed) showNotes([...notes.other, ...(notes.checks.length ? res.checks : [])]);
+      notes.edited = edits.length > 0;
+    } catch (e) { if (seq === renderSeq) showNotes([], `Couldn't update the list: ${e.message}`); }
+  })();
+}
+// The text can be empty although there is an order, for example after removing its last item.
+function setOutput(text) {
+  stale = false;
+  $("#out-card").classList.toggle("has-output", !!lastOrder);
+  $("#edit").hidden = !lastOrder;
+  $("#output").value = text;
+  $("#output").classList.toggle("wrap", ["bullets", "numbered", "custom"].includes(opts().style));
+  $("#out-empty").hidden = !!lastOrder;
+  $("#copy").disabled = !text;
+}
+
+// ------------------------------------------------------------------ editing the result
+let edits = [];                                      // earlier states of lastOrder (JSON), for Undo
+let notes = { other: [], checks: [], edited: false };  // warnings of the last extraction
+
+const round2 = (v) => Math.round(v * 100) / 100;
+function parseNumber(s) {
+  s = String(s).replace(/[^\d.,-]/g, "");
+  if (/,\d*$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");   // 1.234,50
+  else s = s.replace(/,/g, "");                                       // 1,234.50
+  return s === "" || isNaN(s) ? null : Number(s);
+}
+// Field edits only update the rows in place: leaving a field by tapping another button must not replace that
+// button before the tap reaches it.
+function change(fn, rebuildEditor = false) {
+  const before = JSON.stringify(lastOrder);
+  fn();
+  if (JSON.stringify(lastOrder) !== before) edits.push(before);
+  rerender(rebuildEditor);
+}
+let syncers = [];
+function syncEditor() {
+  $("#undo").hidden = !edits.length;
+  syncers.forEach(fn => fn());
+}
+function setQuantity(it, q) {
+  if (!(q > 0)) return;
+  it.quantity = q;
+  // The printed line price stays right when a misread quantity is corrected; the unit price follows from it.
+  if (it.total_price != null) it.unit_price = round2(it.total_price / q);
+}
+function showEditor(on) {
+  $("#editor").hidden = !on;
+  $("#output").hidden = on;
+  $("#edit").textContent = on ? "Done" : "Edit items";
+  $("#edit").setAttribute("aria-pressed", on);
+  if (on) renderEditor(); else $("#undo").hidden = true;
+}
+function renderEditor() {
+  syncers = [];
+  const field = (i, label, read, apply, attrs = {}) => {
+    const el = Object.assign(document.createElement("input"), { placeholder: label, ...attrs });
+    el.setAttribute("aria-label", `${label}, item ${i + 1}`);
+    el.onchange = () => change(() => apply(el.value.trim()));
+    el.onkeydown = (e) => { if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) el.blur(); };
+    syncers.push(() => { el.value = read(); });
+    return el;
+  };
+  const button = (text, label, onclick, attrs = {}) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick, ...attrs });
+    if (label) b.setAttribute("aria-label", label);
+    return b;
+  };
+  const div = (className, ...children) => {
+    const d = Object.assign(document.createElement("div"), { className });
+    d.append(...children);
+    return d;
+  };
+  const mode = opts().names;
+  const rows = lastOrder.items.map((it, i) => {
+    const step = (d) => () => change(() => setQuantity(it, round2(it.quantity + d)));
+    const less = button("−", `One less, item ${i + 1}`, step(-1));
+    syncers.push(() => { less.disabled = it.quantity <= 1; });
+    const qty = div("qty", less,
+      field(i, "Quantity", () => String(it.quantity), v => setQuantity(it, parseNumber(v)), { inputMode: "decimal" }),
+      button("+", `One more, item ${i + 1}`, step(1)));
+    const names = div("names");
+    if (mode !== "english") names.append(field(i, "Name", () => it.name, v => {
+      if (!v) return;
+      if (it.name_en === it.name) it.name_en = v;
+      it.name = v;
+    }));
+    if (mode !== "original") names.append(field(i, "English name", () => it.name_en || it.name, v => {
+      if (!v) return;
+      if (mode === "english" && it.name_en === it.name) it.name = v;
+      it.name_en = v;
+    }));
+    if (it.note) names.append(Object.assign(document.createElement("small"), { textContent: it.note }));
+    return div("item", qty, names,
+      field(i, "Size", () => it.package_size || "", v => { it.package_size = v || null; }),
+      field(i, "Price", () => (it.total_price == null ? "" : it.total_price.toFixed(2)), v => {
+        const price = parseNumber(v);
+        if (price === null && v) return;   // not a number: keep the old price
+        it.total_price = price;
+        it.unit_price = price === null ? null : round2(price / it.quantity);
+      }, { inputMode: "decimal", className: "price" }),
+      button("×", `Remove item ${i + 1}`, () => change(() => lastOrder.items.splice(lastOrder.items.indexOf(it), 1), true),
+        { className: "remove", title: "Remove" }));
+  });
+  const add = button("+ Add item", "", () => {
+    change(() => lastOrder.items.push({ name: "New item", name_en: "New item", quantity: 1, package_size: null,
+                                        unit_price: null, total_price: null, note: null }), true);
+    const inputs = $("#editor").querySelectorAll(".names input");
+    inputs[inputs.length - 1]?.select();
+  }, { id: "add-item", className: "btn" });
+  $("#editor").replaceChildren(...rows, add);
+  syncEditor();
+}
+$("#edit").onclick = () => showEditor($("#editor").hidden);
+$("#undo").onclick = () => { lastOrder = JSON.parse(edits.pop()); rerender(); };
+
+// ------------------------------------------------------------------ input: paste, files, drop
+// Phone photos are far larger than a model can use, and carry the place they were taken. Long screenshots keep
+// their width, so that the text stays readable.
+const MAX_PIXELS = 3e6, MAX_SIDE = 7900;   // some models refuse images over 8000 px
+async function shrinkImage(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const tall = Math.max(bmp.width, bmp.height) > 3 * Math.min(bmp.width, bmp.height);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height), tall ? 1100 / Math.min(bmp.width, bmp.height) : Math.sqrt(MAX_PIXELS / (bmp.width * bmp.height)));
+    if (scale === 1 && file.type !== "image/jpeg" && file.size < 3e6) return file;
+    const c = Object.assign(document.createElement("canvas"), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }   // not decodable here; the server may still manage
+}
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1] || "");
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+// Shows each file at once and prepares it in the background: shrinking a photo can take a phone a few seconds.
+async function addFiles(files) {
+  const added = [...files].map(f => {
+    const isImg = (f.type || "").startsWith("image/");
+    const a = { name: f.name || (isImg ? "screenshot.png" : "file"), type: f.type, data: null, url: null };
+    a.ready = (async () => {
+      try {
+        const small = await shrinkImage(f);
+        const data = await fileToB64(small);
+        Object.assign(a, { name: small.name || a.name, type: small.type, data, url: isImg ? URL.createObjectURL(small) : null });
+      } catch {
+        attachments = attachments.filter(x => x !== a);
+        showNotes([], `Couldn't read ${a.name}.`);
+      }
+      renderChips();
+    })();
+    return a;
+  });
+  attachments.push(...added);
+  renderChips();
+  await Promise.all(added.map(a => a.ready));
+}
+function renderChips() {
+  const c = $("#chips");
+  c.innerHTML = "";
+  if (pastedHtml && $("#input").value === pastedSnapshot) {
+    const el = document.createElement("div");
+    el.className = "chip html";
+    el.title = "The copied page's HTML structure will be used instead of the plain text below.";
+    el.innerHTML = `<span>Formatted page content captured</span><button type="button" aria-label="Use plain text">×</button>`;
+    el.querySelector("button").onclick = () => { pastedHtml = null; renderChips(); };
+    c.appendChild(el);
+  }
+  attachments.forEach((a, i) => {
+    const el = document.createElement("div");
+    el.className = "chip";
+    el.innerHTML = (a.data === null ? `<i class="spin" role="status" aria-label="Preparing"></i>` : a.url ? `<img alt="">` : "") + `<span></span><button type="button" aria-label="Remove">×</button>`;
+    if (a.url) el.querySelector("img").src = a.url;
+    el.querySelector("span").textContent = a.name;
+    el.querySelector("button").onclick = () => { attachments.splice(i, 1); renderChips(); };
+    c.appendChild(el);
+  });
+}
+
+function handlePaste(e) {
+  const dt = e.clipboardData;
+  if (!dt) return;
+  const files = [...dt.files].filter(f => f.type.startsWith("image/") || f.size);
+  if (files.length) { e.preventDefault(); addFiles(files); return; }
+  const html = dt.getData("text/html");
+  if (e.target === $("#input")) {
+    // The HTML only stands for this paste. Added to other text, it would hide the rest, so then the text is used.
+    const box = e.target;
+    pastedHtml = html && (!box.value.trim() || (box.selectionStart === 0 && box.selectionEnd === box.value.length)) ? html : null;
+    // Snapshot the textarea once the default text paste has landed.
+    setTimeout(() => { pastedSnapshot = $("#input").value; renderChips(); }, 0);
+  }
+}
+document.addEventListener("paste", handlePaste);
+$("#input").addEventListener("input", () => { if (pastedHtml && $("#input").value !== pastedSnapshot) renderChips(); });
+
+$("#paste-btn").onclick = async () => {
+  try {
+    if (navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const img = it.types.find(t => t.startsWith("image/"));
+        if (img) { const b = await it.getType(img); await addFiles([new File([b], "screenshot.png", { type: img })]); continue; }
+        if (it.types.includes("text/plain")) {
+          const text = await (await it.getType("text/plain")).text();
+          $("#input").value = text;
+          pastedHtml = it.types.includes("text/html") ? await (await it.getType("text/html")).text() : null;
+          pastedSnapshot = text;
+        }
+      }
+    } else {
+      $("#input").value = await navigator.clipboard.readText();
+    }
+    renderChips();
+  } catch (e) { showNotes([], "Clipboard access was blocked; press Ctrl+V in the input box instead."); }
+};
+$("#photo-btn").onclick = () => $("#photo-input").click();
+$("#photo-input").onchange = async (e) => { const files = [...e.target.files]; e.target.value = ""; await addFiles(files); };
+$("#file-btn").onclick = () => $("#file-input").click();
+$("#file-input").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+$("#clear-btn").onclick = () => {
+  $("#input").value = ""; attachments = []; pastedHtml = null; renderChips(); $("#input").focus();
+};
+const inCard = $("#in-card");
+let dragDepth = 0;
+inCard.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; inCard.classList.add("dragging"); });
+inCard.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; inCard.classList.remove("dragging"); } });
+inCard.addEventListener("dragover", (e) => e.preventDefault());
+inCard.addEventListener("drop", (e) => {
+  e.preventDefault(); dragDepth = 0; inCard.classList.remove("dragging");
+  if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
+  else if (e.dataTransfer.getData("text/plain")) $("#input").value = e.dataTransfer.getData("text/plain");
+});
+
+// ------------------------------------------------------------------ extract
+function showNotes(warnings, error) {
+  const n = $("#notes");
+  n.innerHTML = "";
+  for (const w of warnings || []) { const d = document.createElement("div"); d.className = "note"; d.textContent = w; n.appendChild(d); }
+  if (error) { const d = document.createElement("div"); d.className = "note err"; d.textContent = error; n.appendChild(d); }
+}
+
+let lastRequest = null;
+function setBusy(label) {
+  const btn = $("#go");
+  btn.disabled = !!label;
+  $("#out-card").inert = !!label;   // the new result replaces the old one, and edits made meanwhile would be lost
+  btn.innerHTML = label ? `<span class="spin"></span>${label}` : `Extract items<kbd>Ctrl ↵</kbd>`;
+}
+async function run() {
+  if ($("#go").disabled) return;
+  if (attachments.some(a => a.data === null)) {
+    setBusy("Preparing…");
+    while (attachments.some(a => a.data === null)) await Promise.all(attachments.map(a => a.ready));   // more may come
+    setBusy();
+  }
+  const text = $("#input").value;
+  if (!text.trim() && !attachments.length) { $("#input").focus(); return; }
+  const useHtml = pastedHtml && text === pastedSnapshot;
+  await extract({
+    text: useHtml ? "" : text, html: useHtml ? pastedHtml : "",
+    files: attachments.map(({ name, type, data }) => ({ name, type, data })),
+    backend: backend(), model: backend() === "local" ? localModel() : orModel(),
+    local_url: localUrl(), instructions: instructions(),
+  });
+}
+// What is left on the OpenRouter key; fetched after the result so it doesn't delay it.
+async function showBalance() {
+  const order = lastOrder;
+  const { balance } = await api("/api/openrouter/balance").catch(() => ({}));
+  if (balance && order === lastOrder && !$("#go").disabled) $("#meta").textContent += ` · ${balance.text}`;
+}
+async function extract(request) {
+  if ($("#go").disabled) return;
+  setBusy("Extracting…");
+  showNotes([]);
+  $("#meta").textContent = request.backend === "local" ? "The first run loads the model, which can take a moment." : "";
+  if (request.backend === "local") setTimeout(refreshStatus, 300);
+  try {
+    const res = await api("/api/extract", { ...request, options: opts() });
+    lastRequest = request;
+    lastOrder = res.order;
+    edits = [];
+    notes = { other: res.warnings.filter(w => !res.checks.includes(w)), checks: res.checks, edited: false };
+    renderSeq++;   // drop a format request that is still on its way
+    showEditor(false);
+    setOutput(res.text);
+    showNotes(res.warnings);
+    if (matchMedia("(max-width: 700px)").matches) $("#out-card").scrollIntoView({ behavior: "smooth" });
+    const n = res.order.items.length;
+    $("#meta").textContent = `${n} item${n === 1 ? "" : "s"} · ${res.model} · ${res.seconds}s${res.cost ? ` · $${res.cost.toFixed(5)}` : ""}`;
+    if (res.cost) showBalance();
+    return true;
+  } catch (e) {
+    showNotes([], e.message);
+    $("#meta").textContent = "";
+  } finally {
+    setBusy();
+    refreshStatus();
+  }
+}
+$("#go").onclick = run;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+});
+async function upToDate() {
+  for (let r; r !== rendering;) { r = rendering; await r; }   // an edit during the wait starts a newer one
+  return !stale;
+}
+$("#copy").onclick = async () => {
+  if (!await upToDate()) {   // the last update failed: try once more
+    rerender(false);
+    if (!await upToDate()) return;
+  }
+  const v = $("#output").value;
+  try { await navigator.clipboard.writeText(v); }
+  catch {   // no clipboard access on plain http
+    const editing = $("#output").hidden;
+    $("#output").hidden = false; $("#output").select();
+    const copied = document.execCommand("copy");
+    $("#output").hidden = editing;
+    if (!copied) return showNotes([], "The browser didn't allow copying. Select the text and copy it yourself.");
+  }
+  const b = $("#copy"); b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1400);
+};
+
+// ------------------------------------------------------------------ settings
+$("#open-settings").onclick = async () => {
+  $("#set-local-model").value = localModel();
+  $("#set-local-url").value = localUrl();
+  $("#set-or-model").value = orModel();
+  $("#set-instructions").value = instructions();
+  $("#settings").showModal();
+  if (!$("#or-models").children.length && cfg?.backends.includes("openrouter")) {
+    try {
+      const models = await api("/api/openrouter/models");
+      $("#or-models").replaceChildren(...models.map(m => new Option(
+        `${m.vision ? "⧉ " : ""}${m.structured ? "" : "(no JSON mode) "}${m.name}${m.free ? "" : " · paid, tested"}`, m.id)));
+      const free = models.filter(m => m.free).length;
+      $("#or-hint").textContent = `${models.length - free} tested paid models (well under $0.001 per order) and `
+        + `${free} free ones. ⧉ = reads screenshots.`;
+    } catch (e) { $("#or-hint").textContent = "Couldn't load the OpenRouter model list: " + e.message; }
+  }
+};
+$("#set-save").onclick = () => {
+  // Only remember choices that differ from the .env defaults, so changing a default later still applies.
+  const own = (v, dflt) => (v && v !== dflt ? v : undefined);
+  prefs.localModel = own($("#set-local-model").value.trim(), cfg?.local_model);
+  const url = $("#set-local-url").value.trim().replace(/\/+$/, "");
+  prefs.localUrl = url === (cfg?.local_url || "") ? undefined : url;   // "" turns the .env one off
+  prefs.orModel = own($("#set-or-model").value.trim(), cfg?.openrouter_model);
+  const text = $("#set-instructions").value.trim();
+  prefs.instructions = text === (cfg?.instructions || "") ? undefined : text;   // "" turns the .env ones off
+  savePrefs(); refreshStatus();
+};
+$("#set-reset").onclick = () => {
+  delete prefs.localModel; delete prefs.localUrl; delete prefs.orModel; delete prefs.instructions; savePrefs();
+  $("#set-instructions").value = instructions();
+  $("#set-local-model").value = localModel(); $("#set-local-url").value = localUrl(); $("#set-or-model").value = orModel();
+  refreshStatus();
+};
+
+// ------------------------------------------------------------------ boot
+(async () => {
+  renderOptions();
+  setOutput("");
+  try { cfg = await api("/api/config"); } catch (e) { setStatus("error", "Server not reachable"); return; }
+  renderBackend();
+  if (matchMedia("(pointer: fine)").matches) $("#input").focus();   // on a phone this would open the keyboard
+  await receiveShared();
+})();
+
+// ------------------------------------------------------------------ sharing to the installed app (see sw.js)
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+async function receiveShared() {
+  for (const name of window.caches ? await caches.keys() : []) {   // shares that no page picked up
+    if (name.startsWith("shared") && !(Date.now() - name.split("-")[1] < 3600e3)) await caches.delete(name);
+  }
+  const q = new URLSearchParams(location.search);
+  if (!q.has("shared") && !q.has("share-failed")) return;
+  history.replaceState(null, "", "/");
+  if (q.has("share-failed")) return showNotes([], "Sharing wasn't ready yet. Please share it again.");
+  const name = `shared-${q.get("shared")}`, cache = await caches.open(name);
+  const files = [];
+  let text = "";
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    const file = decodeURIComponent(res.headers.get("X-Name") || "");
+    if (file) files.push(new File([await res.blob()], file, { type: res.headers.get("Content-Type") || "" }));
+    else text = await res.text();
+  }
+  await caches.delete(name);
+  if (!files.length && !text.trim()) return showNotes([], "Nothing arrived. Please share it again.");
+  $("#input").value = text;
+  await addFiles(files);
+  if (!files.length && /^\s*https?:\/\/\S+\s*$/.test(text)) {
+    return showNotes([], "Only a link was shared, and this app can't open links. Share a screenshot or the text instead.");
+  }
+  if (files.length || text.trim()) await run();
+}
+</script>
+</body>
+</html>

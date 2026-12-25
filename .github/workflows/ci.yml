@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --locked --python ${{ matrix.python }} pytest -q
+
+  docker:
+    name: Docker image starts and is locked down
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t t2l .
+      # The same restrictions as docker-compose.yml.
+      - run: >
+          docker run -d --name app -p 8765:8765 --read-only --tmpfs /tmp --cap-drop ALL
+          --security-opt no-new-privileges -e T2L_ALLOWED_HOSTS=box.example t2l
+      - name: Wait until Docker reports it healthy
+        run: |
+          for attempt in $(seq 1 45); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && exit 0
+            sleep 1
+          done
+          docker logs app
+          exit 1
+      - name: Known names work, others and the local backend are refused
+        run: |
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          url=http://localhost:8765
+          test "$(status $url/)" = 200
+          test "$(status -H 'Host: box.example' $url/)" = 200
+          test "$(status -H 'Host: evil.example' $url/)" = 403
+          test "$(status $url/api/local/status)" = 403
+      - name: It stops promptly
+        run: |
+          docker stop -t 8 app
+          test "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0
+
+  # After the checks pass on main, publish ghcr.io/<owner>/<repo>:main and :sha-<commit>.
+  # Pull requests never publish.
+  publish:
+    name: Publish Docker image
+    needs: [test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=main
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

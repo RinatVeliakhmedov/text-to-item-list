@@ -1,0 +1,13 @@
+{
+  "store": "Kiezkorb",
+  "order_date": "2026-11-22",
+  "total": 27.41,
+  "items": [
+    {"name": "Avocado", "quantity": 1, "total_price": 2.49, "size": "2"},
+    {"name": "Monster Energy Ultra White", "quantity": 4, "total_price": 5.96, "size": "0.5"},
+    {"name": "Basmati Reis", "quantity": 1, "total_price": 2.19, "size": "1 kg"},
+    {"name": "Haferflocken", "quantity": 1, "total_price": 1.79, "size": "500"},
+    {"name": "Hähnchenbrustfilet", "quantity": 2, "total_price": 13.98, "size": "400"}
+  ],
+  "forbidden": ["Coca-Cola", "Snickers", "Deposit", "Delivery"]
+}

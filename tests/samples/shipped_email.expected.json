@@ -1,0 +1,14 @@
+{
+  "store": "Kiezkorb",
+  "order_date": "2026-11-23",
+  "total": 16.07,
+  "items": [
+    {"name": "Veganer Schinken Spicker", "quantity": 1, "total_price": 2.29, "size": "80"},
+    {"name": "Toastbrötchen", "quantity": 1, "total_price": 1.89, "size": "6"},
+    {"name": "Feinjoghurt Erdbeere", "quantity": 4, "total_price": 3.16, "size": "150"},
+    {"name": "Rispentomaten", "quantity": 1, "total_price": 2.49, "size": "500"},
+    {"name": "Salatgurke", "quantity": 2, "total_price": 1.38},
+    {"name": "Ehrmann High Protein Pudding", "quantity": 3, "total_price": 3.87, "size": "200"}
+  ],
+  "forbidden": ["Servicegebühr", "Gesamt"]
+}

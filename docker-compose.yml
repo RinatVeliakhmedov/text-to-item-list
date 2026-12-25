@@ -1,0 +1,23 @@
+# The web UI on http://localhost:8765, using OpenRouter. Put OPENROUTER_KEY in a .env file next to this one.
+# To use a local model instead, see "On a server" in README.md.
+#
+#   docker compose up -d --build
+#
+# There is no login. Only make it reachable from networks you trust (a VPN such as Tailscale, for example).
+services:
+  text-to-item-list:
+    build: .
+    restart: unless-stopped
+    # Set T2L_BIND=0.0.0.0 in .env to reach it from other machines directly, without a proxy.
+    ports:
+      - "${T2L_BIND:-127.0.0.1}:8765:8765"
+    env_file: .env  # the settings from .env.example, except T2L_HOST and T2L_PORT
+    environment:
+      # Inside the container; T2L_BIND and the port above decide who can connect.
+      T2L_HOST: 0.0.0.0
+      T2L_PORT: 8765
+    extra_hosts: ["host.docker.internal:host-gateway"]  # the machine that runs Docker, for LOCAL_LLM_URL
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
