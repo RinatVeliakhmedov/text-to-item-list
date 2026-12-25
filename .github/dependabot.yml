@@ -1,0 +1,38 @@
+# Keeps the locked versions current. Sunday, so that the Monday rebuild (.github/workflows/ci.yml) publishes the result.
+version: 2
+updates:
+  # Python packages in uv.lock: minor and patch versions together in one pull request, which CI merges itself when every check passes.
+  # Major versions each get their own, to look at.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "05:00"
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 7   # don't take a release in its first week, when bad ones are found
+    groups:
+      small-updates:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      small-security-updates:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  # A newer base image version (the current one's fixes come with the Monday rebuild) and newer GitHub Actions wait for a person.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7   # don't take a release in its first week, when bad ones are found
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7   # don't take a release in its first week, when bad ones are found
+    groups:
+      actions:
+        patterns: ["*"]

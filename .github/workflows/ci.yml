@@ -1,9 +1,14 @@
 name: CI
 
+# On every push and pull request, and every Monday to pick up the current base image: without that, an app nobody
+# changes would stop getting security fixes. If a check fails, the last good image stays.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -64,7 +69,7 @@ jobs:
   publish:
     name: Publish Docker image
     needs: [test, docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -89,7 +94,31 @@ jobs:
         with:
           context: .
           push: true
+          pull: true
+          # Only a push may reuse earlier layers; the Monday rebuild makes everything anew.
+          no-cache: ${{ github.event_name != 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Dependabot's "small" groups (minor and patch versions, see .github/dependabot.yml) are merged when every check passes.
+  # A merge by this token starts no new run; the next Monday rebuild publishes it. Everything else waits for a person.
+  merge-small-updates:
+    name: Merge small Dependabot updates
+    needs: [test, docker]
+    if: >-
+      github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && startsWith(github.head_ref, 'dependabot/uv/small-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: gh pr merge --squash --delete-branch --match-head-commit "$HEAD" "$PR"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.html_url }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
